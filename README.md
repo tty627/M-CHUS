@@ -1,62 +1,77 @@
 # M@CHUS - 校园社交网络
 
-一个面向上海科技大学学生的校园社交网络应用。平台支持学生发布活动、寻找搭子 / 小圈子，并通过独特的「实名延迟揭示机制」，在保证安全的前提下建立真实可信的连接。
+一个面向上海科技大学学生的校园社交网络应用。平台支持学生发布活动、寻找搭子/小圈子，并通过独特的「实名延迟揭示机制」，在保证安全的前提下建立真实可信的连接。
 
 ## 产品使命与愿景
 
-- **使命：**让每一个需求可以被即时满足
-- **愿景：**通过构建即时交流平台，在任何时间、任何地点，快速组建「小圈子」「搭子」等临时团队，解决个人或单个群体难以独立解决的问题
-- **应用场景示例：**
-  - 技能 / 技术类指导（如：求助学习、课程、科研相关问题）
-  - 陪伴 / 社交类需求（如：一起自习、运动、拼饭、看展等）
+- **使命**：让每一个需求可以被即时满足
+- **愿景**：通过构建即时交流平台，在任何时间、任何地点，快速组建「小圈子」「搭子」等临时团队
+- **应用场景**：
+  - 技能/技术类指导（求助学习、课程、科研相关问题）
+  - 陪伴/社交类需求（一起自习、运动、拼饭、看展等）
 
 ## 核心功能
-### 1. 用户注册与登录
 
+### 用户系统
 - 仅支持 `@shanghaitech.edu.cn` 学校邮箱注册
-- 使用 **bcrypt** 对密码进行安全哈希存储
-- 使用 **JWT** 进行身份认证和会话管理
+- **邮箱验证**：注册后需点击邮件链接激活账户
+- **忘记密码**：支持通过邮箱重置密码
+- **注册限流**：防止恶意注册和邮件轰炸
+- 使用 bcrypt 密码哈希 + JWT 身份认证
 
-### 2. 个人资料与新手引导
+### 个人资料
+- 必填：真实姓名（私密）、昵称（公开）、年级、性别、简介、标签
+- 真实姓名仅在对方参与你的帖子后才会显示
+- 支持头像上传
 
-- 必填字段：真实姓名（私密）、昵称（公开）、年级、性别、个人简介（Bio）、标签（Tags）等
-- 未完成个人资料前无法进入主信息流（Feed）
-- 真实姓名默认对其他用户保密，仅在对方参与了你的帖子后才会显示给对方
+### 帖子信息流
+- 发布活动/需求，包含时间、地点、人数、标签等信息
+- **搜索与筛选**：按关键词、标签筛选帖子
+- **评论功能**：对帖子发表评论
+- 管理员和作者可编辑/删除帖子
 
-### 3. 帖子信息流（Feed）
+### 参与机制
+- 点击「参与」加入活动
+- 参与后可查看发起者真实姓名和其他参与者信息
+- 支持取消参与
 
-- 发布帖子：
-  - 活动 / 需求内容
-  - 活动时间
-  - 地点
-  - 目标人数
-  - 标签（如：课程、运动、游戏、兴趣等）
-- 浏览所有同学发布的帖子
-- 帖子初始仅展示发起者的 **昵称**，不展示真实姓名
+### 通知中心
+- 实时通知：有人参与你的活动、评论你的帖子、论坛帖子有新回复
+- 支持一键全部已读
 
-### 4. 参与与实名揭示机制
+### 活动工具
+- **签到验证**：发布者生成 6 位签到码（有效期 30 分钟），参与者输入签到码完成到场验证
+- **活动评价**：已签到用户可进行 1-5 星评分与文字评价
+- **活动群聊**：活动参与者可在群聊中讨论，后来者可查看历史消息
 
-- 对感兴趣的帖子点击「参与」即可加入
-- 当你成功参与某个帖子后：
-  - 你可以看到该帖发起者的真实姓名
-  - 前端会展示已参与状态的可视化标记
+### 论坛
+- 板块：💬 综合讨论
+- 发帖、回复、浏览量统计；回复会通知作者
+
+### 举报与管理员面板
+- 用户可举报违规内容
+- 管理员可在 `/admin` 审核举报（通过后删除帖子）
+
+### 用户主页
+- 查看其他用户的公开资料
+- 查看用户发布的所有帖子
 
 ## 技术栈
 
-### 后端（Backend）
+### 后端
+- **Node.js + Express.js** - RESTful API
+- **PostgreSQL** - 关系型数据库
+- **bcrypt** - 密码哈希
+- **jsonwebtoken** - JWT 认证
+- **nodemailer** - 邮件发送
+- **express-rate-limit** - 接口限流
+- **multer** - 文件上传
 
-- **Node.js** + **Express.js**：RESTful API 服务器
-- **PostgreSQL**：关系型数据库
-- **bcrypt**：密码哈希
-- **jsonwebtoken**：JWT 身份认证
-- **express-validator**：请求参数校验
-
-### 前端（Frontend）
-
-- **React**：前端 UI 框架
-- **React Router**：前端路由
-- **Vite**：构建工具与开发服务器
-- **Axios**：HTTP 请求客户端
+### 前端
+- **React 18** - 前端框架
+- **React Router v6** - 路由
+- **Vite** - 构建工具
+- **Axios** - HTTP 客户端
 
 ## 项目结构
 
@@ -64,208 +79,242 @@
 machus-campus-social/
 ├── backend/
 │   ├── config/
-│   │   └── database.js          # 数据库连接配置
+│   │   └── database.js          # 数据库连接
 │   ├── middleware/
-│   │   └── auth.js              # 鉴权中间件
+│   │   ├── auth.js              # JWT 鉴权中间件
+│   │   └── logger.js            # 访问日志
 │   ├── routes/
-│   │   ├── auth.js              # 认证相关路由
-│   │   ├── profile.js           # 个人资料相关路由
-│   │   └── posts.js             # 帖子相关路由
+│   │   ├── auth.js              # 认证（注册/登录/重置密码）
+│   │   ├── profile.js           # 个人资料
+│   │   ├── posts.js             # 帖子 / 活动
+│   │   ├── comments.js          # 评论
+│   │   ├── notifications.js     # 通知
+│   │   ├── users.js             # 用户主页
+│   │   ├── checkin.js           # 签到码
+│   │   ├── feedback.js          # 活动评价/平台反馈
+│   │   ├── reports.js           # 举报
+│   │   ├── activityChat.js      # 活动群聊
+│   │   └── forum.js             # 论坛
 │   ├── scripts/
-│   │   └── migrate.js           # 数据库迁移脚本
-│   ├── .env.example             # 环境变量示例
+│   │   └── migrate.js           # 数据库迁移
+│   ├── uploads/                 # 上传文件目录
+│   ├── .env.example
 │   ├── package.json
-│   └── server.js                # 后端入口文件
+│   └── server.js
 │
 ├── frontend/
 │   ├── src/
 │   │   ├── context/
-│   │   │   └── AuthContext.jsx  # 登录状态上下文
+│   │   │   └── AuthContext.jsx
 │   │   ├── pages/
-│   │   │   ├── Register.jsx     # 注册页
-│   │   │   ├── Login.jsx        # 登录页
-│   │   │   ├── ProfileSetup.jsx # 完善资料页
-│   │   │   └── Feed.jsx         # 主信息流页
+│   │   │   ├── Register.jsx
+│   │   │   ├── Login.jsx
+│   │   │   ├── EmailSent.jsx
+│   │   │   ├── VerifyEmail.jsx
+│   │   │   ├── ForgotPassword.jsx
+│   │   │   ├── ResetPassword.jsx
+│   │   │   ├── ProfileSetup.jsx
+│   │   │   ├── Feed.jsx
+│   │   │   ├── CreatePost.jsx
+│   │   │   ├── UserProfile.jsx
+│   │   │   ├── AdminPanel.jsx
+│   │   │   ├── Forum.jsx
+│   │   │   └── ForumTopic.jsx
 │   │   ├── utils/
-│   │   │   └── api.js           # API 工具封装
-│   │   ├── App.jsx              # React 根组件
-│   │   ├── main.jsx             # React 入口
-│   │   └── index.css            # 全局样式
+│   │   │   └── api.js
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── index.css
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
 │
+├── CHANGELOG.md
 └── README.md
 ```
 
 ## 数据库设计
 
-### users 表
+### users
+用户表，存储账户和个人资料信息
 
-- `id`：主键
-- `email`：唯一邮箱，必须以 `@shanghaitech.edu.cn` 结尾
-- `password_hash`：加密后的密码
-- `real_name`：真实姓名（仅在参与关系成立后对特定用户可见）
-- `nickname`：昵称（公开显示）
-- `grade`：年级
-- `gender`：性别
-- `bio`：个人简介
-- `tags`：兴趣标签数组
-- `profile_completed`：是否完成资料的布尔标记
-- `created_at`：注册时间
+### posts
+帖子表，存储活动/需求发布内容
 
-### posts 表
+### participations
+参与记录表，记录用户参与的帖子
 
-- `id`：主键
-- `user_id`：发帖用户 ID（外键，对应 users.id）
-- `content`：帖子内容
-- `event_time`：可选，活动时间
-- `location`：可选，活动地点
-- `target_people`：期望参与人数
-- `tags`：帖子标签数组
-- `created_at`：发帖时间
+### comments
+评论表，存储帖子评论
 
-### participations 表
+### notifications
+通知表，存储系统通知
 
-- `id`：主键
-- `post_id`：帖子 ID（外键，对应 posts.id）
-- `user_id`：参与用户 ID（外键，对应 users.id）
-- `participated_at`：参与时间
-- 在 `(post_id, user_id)` 上设置唯一约束，避免同一用户重复参与同一帖子
+### checkins
+签到码表
 
-## 本地运行与环境配置
+### feedbacks
+活动评价与平台反馈表
 
-### 环境依赖
+### reports
+举报记录表
 
-- Node.js（建议 v16 及以上）
-- PostgreSQL（建议 v12 及以上）
+### activity_messages
+活动群聊消息表
+
+### forum_topics
+论坛帖子表
+
+### forum_replies
+论坛回复表
+
+### email_verification_tokens
+邮箱验证令牌表
+
+### password_reset_tokens
+密码重置令牌表
+
+## 本地运行
+
+### 环境要求
+- Node.js v16+
+- PostgreSQL v12+
 - npm 或 yarn
 
 ### 1. 数据库初始化
 
-安装 PostgreSQL 后，创建项目数据库：
-
 ```bash
-# 使用 postgres 超级用户登录
 psql -U postgres
-
-# 创建数据库
 CREATE DATABASE machus_db;
-
-# 退出 psql
 \q
 ```
 
-### 2. 后端（backend）启动步骤
+### 2. 后端启动
 
 ```bash
-# 进入后端目录
 cd backend
-
-# 安装依赖
 npm install
 
-# 从示例文件创建 .env
+# 配置环境变量
 cp .env.example .env
+# 编辑 .env 填写数据库密码、JWT 密钥、邮箱配置等
 
-# 打开 .env，配置数据库账号、密码等
-# 重点修改：DB_PASSWORD、JWT_SECRET
-
-# 运行数据库迁移脚本
+# 运行迁移
 npm run migrate
 
-# 启动后端开发服务器
+# 启动开发服务器
 npm run dev
 ```
 
-后端默认运行在 `http://localhost:5000`。
+后端默认运行在 `http://localhost:4040`
 
-### 3. 前端（frontend）启动步骤
+### 3. 前端启动
 
 ```bash
-# 新开一个终端，进入前端目录
 cd frontend
-
-# 安装依赖
 npm install
-
-# 启动前端开发服务器
 npm run dev
 ```
 
-前端默认运行在 `http://localhost:3000`。
+前端默认运行在 `http://localhost:3000`
 
-## API 接口概览
+## 环境变量配置
 
-### 认证（Auth）
+```env
+# 服务器
+PORT=4040
 
-- `POST /api/auth/register`：用户注册
-- `POST /api/auth/login`：用户登录
+# 数据库
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=machus_db
+DB_USER=postgres
+DB_PASSWORD=your_password
 
-### 个人资料（Profile）
+# JWT
+JWT_SECRET=your_jwt_secret
 
-- `GET /api/profile/me`：获取当前登录用户的个人资料
-- `PUT /api/profile/complete`：完善 / 更新个人资料
+# 邮件（示例为 126 邮箱）
+MAIL_HOST=smtp.126.com
+MAIL_PORT=465
+MAIL_USER=your_email@126.com
+MAIL_PASS=your_smtp_password
 
-### 帖子（Posts）
-
-- `GET /api/posts`：获取所有帖子（需要先完成个人资料）
-- `GET /api/posts/:id`：获取单个帖子详情
-- `POST /api/posts`：发布新帖子（需要先完成个人资料）
-- `POST /api/posts/:id/participate`：参与某个帖子
-
-## 关键实现说明
-
-### 邮箱后缀校验
-
-系统通过正则表达式强制限制只允许使用上海科技大学邮箱注册：
-
-```javascript
-const SHANGHAITECH_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@shanghaitech\.edu\.cn$/;
+# 前端地址（用于邮件中的链接）
+FRONTEND_URL=http://localhost:3000
 ```
 
-### 真实姓名揭示逻辑
+## API 概览
 
-后端通过 SQL 中的 `EXISTS` 语句判断当前用户是否已参与该帖子：
+### 认证
+- `POST /api/auth/register` - 注册
+- `POST /api/auth/login` - 登录
+- `GET /api/auth/verify-email` - 验证邮箱
+- `POST /api/auth/forgot-password` - 请求重置密码
+- `POST /api/auth/reset-password` - 重置密码
 
-```sql
-SELECT 
-  u.nickname,
-  u.real_name,
-  EXISTS(
-    SELECT 1 FROM participations 
-    WHERE post_id = p.id AND user_id = $1
-  ) as has_participated
-FROM posts p
-JOIN users u ON p.user_id = u.id
-```
+### 个人资料
+- `GET /api/profile/me` - 获取当前用户资料
+- `PUT /api/profile/complete` - 完善资料
+- `POST /api/profile/avatar` - 上传头像
 
-前端根据 `hasParticipated` 字段决定是否展示真实姓名：
+### 帖子
+- `GET /api/posts` - 获取帖子列表（支持搜索筛选）
+- `POST /api/posts` - 发布帖子
+- `POST /api/posts/upload-images` - 上传活动图片
+- `PUT /api/posts/:id` - 编辑帖子
+- `DELETE /api/posts/:id` - 删除帖子
+- `POST /api/posts/:id/participate` - 参与帖子
+- `DELETE /api/posts/:id/participate` - 取消参与
+- `GET /api/posts/:id/participants` - 获取参与者列表
+- `PUT /api/posts/:id/lock` - 锁定/解锁活动（发布者/管理员）
 
-```javascript
-{post.hasParticipated && post.author.realName && (
-  <span>(Real name: {post.author.realName})</span>
-)}
-```
+### 评论
+- `GET /api/posts/:postId/comments` - 获取评论
+- `POST /api/posts/:postId/comments` - 发表评论
+- `DELETE /api/comments/:id` - 删除评论
 
-## 开发注意事项
+### 通知
+- `GET /api/notifications` - 获取通知列表
+- `PUT /api/notifications/:id/read` - 标记已读
+- `PUT /api/notifications/read-all` - 全部已读
 
-- 后端使用 JWT，并将 Token 存储在浏览器 `localStorage` 中
-- 所有需要登录的接口都需在 `Authorization` Header 中携带 Bearer Token
-- 访问受保护路由前，会通过中间件强制检查用户是否已完成个人资料
-- 用户密码最短长度为 6 位
-- 所有时间字段均使用 PostgreSQL 的 `TIMESTAMP` 类型存储
+### 活动工具（签到 / 评价 / 举报）
+- `POST /api/checkin/:postId/generate` - 生成签到码（发布者）
+- `POST /api/checkin/:postId/verify` - 验证签到码（参与者）
+- `GET /api/checkin/:postId/status` - 获取签到状态
+- `POST /api/feedback/:postId` - 提交活动评价（需签到）
+- `GET /api/feedback/:postId` - 获取活动评价列表
+- `POST /api/reports/:postId` - 举报帖子
+- `GET /api/reports/reasons` - 获取举报原因列表
+- `GET /api/reports/admin/all` - 管理员查看举报列表
+- `PUT /api/reports/admin/:reportId` - 管理员处理举报
 
-## 后续可扩展方向
+### 活动群聊
+- `GET /api/activity-chat/:postId` - 获取群聊消息
+- `POST /api/activity-chat/:postId` - 发送群聊消息
 
-- 参与者之间的私信 / 聊天功能
-- 帖子搜索与多维度筛选
-- 用户公开主页 / 个人空间
-- 通知中心（参与成功、有人加入我的帖子等）
-- 帖子评论功能
-- 支持图片上传
-- 邮箱验证流程
-- 忘记密码与重置密码功能
+### 论坛
+- `GET /api/forum/categories` - 获取板块分类
+- `GET /api/forum/topics` - 获取帖子列表
+- `GET /api/forum/topics/:id` - 获取帖子详情及回复
+- `POST /api/forum/topics` - 发布新帖子
+- `DELETE /api/forum/topics/:id` - 删除帖子
+- `POST /api/forum/topics/:id/replies` - 发布回复
+- `DELETE /api/forum/replies/:id` - 删除回复
+
+### 用户
+- `GET /api/users/:id/profile` - 获取用户公开资料
+- `GET /api/users/:id/posts` - 获取用户帖子
+
+## 安全特性
+
+- 密码 bcrypt 哈希存储
+- JWT Token 认证
+- 邮箱验证防止虚假注册
+- 注册接口限流（每 IP 每 15 分钟最多 5 次）
+- 同一邮箱 2 分钟内不能重复发送验证邮件
+- 真实姓名延迟揭示机制保护隐私
 
 ## License
 
@@ -273,4 +322,4 @@ MIT
 
 ## 作者与背景
 
-本项目为上海科技大学校园社交网络 MVP（最小可行产品）而创建，用于验证校园即时社交与搭子匹配场景的可行性。
+本项目为上海科技大学校园社交网络 MVP，用于验证校园即时社交与搭子匹配场景的可行性。

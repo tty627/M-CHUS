@@ -10,12 +10,15 @@ const CreatePost = () => {
     duration: '',
     durationUnit: 'hours',
     location: '',
-    targetPeople: ''
+    targetPeople: '',
+    budget: ''
   });
   const [selectedTags, setSelectedTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [images, setImages] = useState([]);
+  const [imageUploading, setImageUploading] = useState(false);
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -55,6 +58,33 @@ const CreatePost = () => {
     }
   };
 
+  const handleImageUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+    if (images.length + files.length > 9) {
+      setError('最多只能上传 9 张图片');
+      return;
+    }
+
+    setImageUploading(true);
+    setError('');
+    try {
+      const formDataToUpload = new FormData();
+      files.forEach(file => formDataToUpload.append('images', file));
+      const res = await postsAPI.uploadImages(formDataToUpload);
+      setImages(prev => [...prev, ...res.data.imageUrls]);
+    } catch (err) {
+      console.error('上传图片失败:', err);
+      setError(err.response?.data?.error || '上传图片失败');
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
+  const handleRemoveImage = (index) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -85,7 +115,9 @@ const CreatePost = () => {
         duration: durationMinutes || undefined,
         location: formData.location || undefined,
         targetPeople: formData.targetPeople ? parseInt(formData.targetPeople) : undefined,
-        tags: selectedTags
+        budget: formData.budget ? parseInt(formData.budget) : undefined,
+        tags: selectedTags,
+        images: images.length > 0 ? images : undefined
       });
 
       navigate('/feed');
@@ -202,6 +234,38 @@ const CreatePost = () => {
                     placeholder="希望多少人参与"
                   />
                 </div>
+              </div>
+              <div className="form-row">
+                <div className="form-group form-group-half">
+                  <label>💰 预算（元）</label>
+                  <input
+                    type="number"
+                    name="budget"
+                    min="0"
+                    value={formData.budget}
+                    onChange={handleChange}
+                    placeholder="预估每人费用"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="form-section">
+              <h4>🖼️ 活动图片</h4>
+              <p className="form-hint">最多上传 9 张图片，让活动更吸引人</p>
+              <div className="image-upload-area">
+                {images.map((url, index) => (
+                  <div key={index} className="image-preview">
+                    <img src={url} alt={`图片${index + 1}`} />
+                    <button type="button" className="image-remove" onClick={() => handleRemoveImage(index)}>×</button>
+                  </div>
+                ))}
+                {images.length < 9 && (
+                  <label className="image-upload-btn">
+                    <input type="file" accept="image/*" multiple onChange={handleImageUpload} style={{ display: 'none' }} />
+                    {imageUploading ? '上传中...' : '+ 添加图片'}
+                  </label>
+                )}
               </div>
             </div>
 

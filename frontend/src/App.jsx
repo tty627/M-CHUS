@@ -10,6 +10,10 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import VerifyEmail from './pages/VerifyEmail';
 import EmailSent from './pages/EmailSent';
+import UserProfile from './pages/UserProfile';
+import AdminPanel from './pages/AdminPanel';
+import Forum from './pages/Forum';
+import ForumTopic from './pages/ForumTopic';
 
 const ProtectedRoute = ({ children, requireProfileComplete = false }) => {
   const { user, loading } = useAuth();
@@ -64,6 +68,43 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute requireProfileComplete={true}>
             <CreatePost />
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/user/:id" 
+        element={
+          <ProtectedRoute requireProfileComplete={true}>
+            <UserProfile />
+          </ProtectedRoute>
+        } 
+      />
+
+
+      <Route 
+        path="/admin" 
+        element={
+          <ProtectedRoute requireProfileComplete={true}>
+            <AdminPanel />
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/forum" 
+        element={
+          <ProtectedRoute requireProfileComplete={true}>
+            <Forum />
+          </ProtectedRoute>
+        } 
+      />
+
+      <Route 
+        path="/forum/:id" 
+        element={
+          <ProtectedRoute requireProfileComplete={true}>
+            <ForumTopic />
           </ProtectedRoute>
         } 
       />

@@ -1,9 +1,53 @@
-const express = require('express');
+﻿const express = require('express');
 const { body, validationResult } = require('express-validator');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 const pool = require('../config/database');
 const { authenticateToken, requireProfileCompletion } = require('../middleware/auth');
 
 const router = express.Router();
+
+// Image upload config
+const POST_IMAGE_DIR = path.join(__dirname, '..', 'uploads', 'posts');
+fs.mkdirSync(POST_IMAGE_DIR, { recursive: true });
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, POST_IMAGE_DIR);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.png';
+    cb(null, `${req.user.userId}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}${ext}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  fileFilter: (req, file, cb) => {
+    if (!file.mimetype.startsWith('image/')) {
+      return cb(new Error('Only image files are allowed'));
+    }
+    cb(null, true);
+  }
+});
+
+// Helper function to check if post is expired and should be locked
+const checkAndLockExpiredPost = async (postId) => {
+  const result = await pool.query(
+    `UPDATE posts 
+     SET is_locked = TRUE 
+     WHERE id = $1 
+       AND is_locked = FALSE 
+       AND event_time IS NOT NULL 
+       AND duration IS NOT NULL 
+       AND (event_time + (duration || ' minutes')::interval) < NOW()
+     RETURNING id`,
+    [postId]
+  );
+  return result.rowCount > 0;
+};
 
 // Create a new post
 router.post('/', authenticateToken, requireProfileCompletion, [
@@ -12,21 +56,23 @@ router.post('/', authenticateToken, requireProfileCompletion, [
   body('duration').optional().isInt({ min: 1 }).withMessage('Duration must be a positive integer (minutes)'),
   body('location').optional().trim(),
   body('targetPeople').optional().isInt({ min: 1 }).withMessage('Target people must be a positive integer'),
-  body('tags').optional().isArray()
+  body('budget').optional().isInt({ min: 0 }).withMessage('Budget must be a non-negative integer'),
+  body('tags').optional().isArray(),
+  body('images').optional().isArray()
 ], async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
     return res.status(400).json({ errors: errors.array() });
   }
 
-  const { content, eventTime, duration, location, targetPeople, tags } = req.body;
+  const { content, eventTime, duration, location, targetPeople, budget, tags, images } = req.body;
 
   try {
     const result = await pool.query(
-      `INSERT INTO posts (user_id, content, event_time, duration, location, target_people, tags)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, user_id, content, event_time, duration, location, target_people, tags, created_at`,
-      [req.user.userId, content, eventTime || null, duration || null, location || null, targetPeople || null, tags || []]
+      `INSERT INTO posts (user_id, content, event_time, duration, location, target_people, budget, tags, images)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, user_id, content, event_time, duration, location, target_people, budget, tags, images, is_locked, created_at`,
+      [req.user.userId, content, eventTime || null, duration || null, location || null, targetPeople || null, budget || null, tags || [], images || []]
     );
 
     res.status(201).json({
@@ -39,13 +85,67 @@ router.post('/', authenticateToken, requireProfileCompletion, [
   }
 });
 
-// Get all posts (feed)
+// Upload images for a post
+router.post('/upload-images', authenticateToken, requireProfileCompletion, upload.array('images', 9), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: 'No files uploaded' });
+    }
+
+    const imageUrls = req.files.map(file => `/uploads/posts/${file.filename}`);
+    res.json({ imageUrls });
+  } catch (error) {
+    console.error('Upload images error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Get all posts (feed) with search and filter
 router.get('/', authenticateToken, requireProfileCompletion, async (req, res) => {
   try {
-    // Get all posts with author info and check if current user has participated
+    const { keyword, tags, location, dateFrom, dateTo } = req.query;
+    
+    // Build dynamic query
+    let whereConditions = [];
+    let params = [req.user.userId];
+    let paramIndex = 2;
+
+    if (keyword) {
+      whereConditions.push(`(p.content ILIKE $${paramIndex} OR p.location ILIKE $${paramIndex})`);
+      params.push(`%${keyword}%`);
+      paramIndex++;
+    }
+
+    if (tags) {
+      const tagArray = Array.isArray(tags) ? tags : tags.split(',');
+      whereConditions.push(`p.tags && $${paramIndex}::text[]`);
+      params.push(tagArray);
+      paramIndex++;
+    }
+
+    if (location) {
+      whereConditions.push(`p.location ILIKE $${paramIndex}`);
+      params.push(`%${location}%`);
+      paramIndex++;
+    }
+
+    if (dateFrom) {
+      whereConditions.push(`p.event_time >= $${paramIndex}`);
+      params.push(dateFrom);
+      paramIndex++;
+    }
+
+    if (dateTo) {
+      whereConditions.push(`p.event_time <= $${paramIndex}`);
+      params.push(dateTo);
+      paramIndex++;
+    }
+
+    const whereClause = whereConditions.length > 0 ? `WHERE ${whereConditions.join(' AND ')}` : '';
+
     const result = await pool.query(
       `SELECT 
-        p.id, p.content, p.event_time, p.duration, p.location, p.target_people, p.tags, p.created_at,
+        p.id, p.content, p.event_time, p.duration, p.location, p.target_people, p.budget, p.tags, p.images, p.is_locked, p.created_at,
         u.id as author_id,
         u.nickname,
         u.avatar_url,
@@ -59,11 +159,17 @@ router.get('/', authenticateToken, requireProfileCompletion, async (req, res) =>
         (
           SELECT COUNT(*) FROM participations pa
           WHERE pa.post_id = p.id
-        ) as participants_count
+        ) as participants_count,
+        CASE 
+          WHEN p.event_time IS NOT NULL AND p.duration IS NOT NULL 
+          THEN (p.event_time + (p.duration || ' minutes')::interval) < NOW()
+          ELSE FALSE
+        END as is_expired
        FROM posts p
        JOIN users u ON p.user_id = u.id
+       ${whereClause}
        ORDER BY p.created_at DESC`,
-      [req.user.userId]
+      params
     );
 
     // Transform data
@@ -74,7 +180,10 @@ router.get('/', authenticateToken, requireProfileCompletion, async (req, res) =>
       duration: post.duration,
       location: post.location,
       targetPeople: post.target_people,
+      budget: post.budget,
       tags: post.tags,
+      images: post.images || [],
+      isLocked: post.is_locked || post.is_expired,
       createdAt: post.created_at,
       author: {
         id: post.author_id,
@@ -155,11 +264,29 @@ router.post('/:id/participate', authenticateToken, requireProfileCompletion, asy
   const postId = req.params.id;
 
   try {
-    // Check if post exists
-    const postCheck = await pool.query('SELECT id FROM posts WHERE id = $1', [postId]);
+    // Check if post exists and get owner
+    const postCheck = await pool.query(
+      `SELECT id, user_id, is_locked, event_time, duration,
+        CASE 
+          WHEN event_time IS NOT NULL AND duration IS NOT NULL 
+          THEN (event_time + (duration || ' minutes')::interval) < NOW()
+          ELSE FALSE
+        END as is_expired
+       FROM posts WHERE id = $1`,
+      [postId]
+    );
     if (postCheck.rows.length === 0) {
       return res.status(404).json({ error: 'Post not found' });
     }
+
+    const initialPostData = postCheck.rows[0];
+    
+    // Check if post is locked or expired
+    if (initialPostData.is_locked || initialPostData.is_expired) {
+      return res.status(400).json({ error: '活动已结束，无法参与' });
+    }
+
+    const postOwnerId = initialPostData.user_id;
 
     // Insert participation (will fail if already participated due to UNIQUE constraint)
     try {
@@ -172,6 +299,16 @@ router.post('/:id/participate', authenticateToken, requireProfileCompletion, asy
         return res.status(400).json({ error: 'Already participated in this post' });
       }
       throw error;
+    }
+
+    // Create notification for post owner (if not participating in own post)
+    if (postOwnerId !== req.user.userId) {
+      const userResult = await pool.query('SELECT nickname FROM users WHERE id = $1', [req.user.userId]);
+      await pool.query(
+        `INSERT INTO notifications (user_id, type, content, related_post_id, related_user_id)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [postOwnerId, 'participate', `${userResult.rows[0].nickname} 参与了你的活动`, postId, req.user.userId]
+      );
     }
 
     // Get updated post with real name revealed
@@ -218,19 +355,32 @@ router.post('/:id/participate', authenticateToken, requireProfileCompletion, asy
   }
 });
 
-// Get participants of a post (only if user has participated)
+// Get participants of a post (participants / owner / admin)
 router.get('/:id/participants', authenticateToken, requireProfileCompletion, async (req, res) => {
   const postId = req.params.id;
 
   try {
-    // Check if current user has participated
-    const participationCheck = await pool.query(
-      'SELECT 1 FROM participations WHERE post_id = $1 AND user_id = $2',
-      [postId, req.user.userId]
-    );
+    // Check permissions: participant, post owner, or admin
+    const postResult = await pool.query('SELECT user_id FROM posts WHERE id = $1', [postId]);
+    if (postResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Post not found' });
+    }
 
-    if (participationCheck.rows.length === 0) {
-      return res.status(403).json({ error: 'You must participate to view other participants' });
+    const postOwnerId = postResult.rows[0].user_id;
+
+    const userResult = await pool.query('SELECT is_admin FROM users WHERE id = $1', [req.user.userId]);
+    const isAdmin = userResult.rows[0]?.is_admin || false;
+    const isOwner = postOwnerId === req.user.userId;
+
+    if (!isOwner && !isAdmin) {
+      const participationCheck = await pool.query(
+        'SELECT 1 FROM participations WHERE post_id = $1 AND user_id = $2',
+        [postId, req.user.userId]
+      );
+
+      if (participationCheck.rows.length === 0) {
+        return res.status(403).json({ error: '你必须先参与活动才能查看参与者列表' });
+      }
     }
 
     // Get all participants
@@ -415,6 +565,14 @@ router.put('/:id', authenticateToken, requireProfileCompletion, [
       updates.push(`tags = $${paramCount++}`);
       values.push(tags);
     }
+    if (req.body.budget !== undefined) {
+      updates.push(`budget = $${paramCount++}`);
+      values.push(req.body.budget || null);
+    }
+    if (req.body.images !== undefined) {
+      updates.push(`images = $${paramCount++}`);
+      values.push(req.body.images || []);
+    }
 
     if (updates.length === 0) {
       return res.status(400).json({ error: 'No fields to update' });
@@ -429,6 +587,34 @@ router.put('/:id', authenticateToken, requireProfileCompletion, [
     res.json({ message: 'Post updated successfully', post: result.rows[0] });
   } catch (error) {
     console.error('Update post error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Lock/Unlock a post (owner or admin only)
+router.put('/:id/lock', authenticateToken, requireProfileCompletion, async (req, res) => {
+  const postId = req.params.id;
+  const { locked } = req.body;
+
+  try {
+    const postResult = await pool.query('SELECT user_id FROM posts WHERE id = $1', [postId]);
+    if (postResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Post not found' });
+    }
+
+    const postOwnerId = postResult.rows[0].user_id;
+    const userResult = await pool.query('SELECT is_admin FROM users WHERE id = $1', [req.user.userId]);
+    const isAdmin = userResult.rows[0]?.is_admin || false;
+    const isOwner = postOwnerId === req.user.userId;
+
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({ error: 'Not authorized to lock/unlock this post' });
+    }
+
+    await pool.query('UPDATE posts SET is_locked = $1 WHERE id = $2', [locked, postId]);
+    res.json({ message: locked ? 'Post locked' : 'Post unlocked' });
+  } catch (error) {
+    console.error('Lock post error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
